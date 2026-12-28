@@ -1,0 +1,48 @@
+# Version candidate du score (scoring.py, modèle v2). Déployée par scripts/canary.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: analytics-service-v2 }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: analytics-service, version: v2 }
+  template:
+    metadata:
+      labels: { app: analytics-service, version: v2 }
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: analytics-service
+        dapr.io/app-port: "8080"
+        dapr.io/log-level: warn
+        dapr.io/sidecar-cpu-request: 20m
+        dapr.io/sidecar-memory-request: 48Mi
+        dapr.io/sidecar-memory-limit: 192Mi
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: analytics-service
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: analytics-service
+          image: autocrm/analytics-service:1.0
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: analytics-db } }]
+          env:
+            - { name: DB_HOST, value: analytics-db }
+            - { name: SCORING_MODEL, value: "v2" }
+          resources:
+            requests: { cpu: 30m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 160Mi }
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5

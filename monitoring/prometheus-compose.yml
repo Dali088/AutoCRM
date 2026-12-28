@@ -1,0 +1,12 @@
+global: { scrape_interval: 5s }
+scrape_configs:
+  - job_name: java
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - { targets: ["customer-service:8080"], labels: { service: customer-service } }
+      - { targets: ["sales-service:8080"], labels: { service: sales-service } }
+      - { targets: ["appointment-service:8080"], labels: { service: appointment-service } }
+  - job_name: python
+    static_configs:
+      - { targets: ["notification-service:8080"], labels: { service: notification-service } }
+      - { targets: ["analytics-service:8080"], labels: { service: analytics-service } }

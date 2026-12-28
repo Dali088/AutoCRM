@@ -1,0 +1,13 @@
+# Évènements métier : conservés dans Kafka et rejouables.
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: events
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - { name: brokers, value: "kafka:9092" }
+    - { name: authType, value: "none" }
+    - { name: initialOffset, value: "oldest" }   # un nouveau service relit tout l'historique
+    # Le groupe de consommateurs est l'app-id : les pods d'un même service se partagent les messages.

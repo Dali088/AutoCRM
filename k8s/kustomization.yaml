@@ -1,0 +1,28 @@
+# kubectl apply -k k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: autocrm
+resources:
+  - namespace.yaml
+  - infra/kafka.yaml
+  - infra/rabbitmq.yaml
+  - infra/redis.yaml
+  - dapr/events-kafka.yaml
+  - dapr/tasks-rabbitmq.yaml
+  - dapr/cache-redis.yaml
+  - dapr/resiliency.yaml
+  - services/customer.yaml
+  - services/sales.yaml
+  - services/appointment.yaml
+  - services/notification.yaml
+  - services/analytics.yaml
+  - services/web.yaml
+  - services/hpa.yaml
+  - istio/gateway.yaml
+  - istio/security.yaml
+  - monitoring/monitoring.yaml
+configMapGenerator:
+  - { name: prometheus-config, files: [monitoring/prometheus.yml] }
+  - { name: grafana-datasource, files: [monitoring/datasource.yaml] }
+  - { name: grafana-provider, files: [monitoring/dashboards.yaml] }
+  - { name: grafana-dashboards, files: [monitoring/dashboards/autocrm.json] }

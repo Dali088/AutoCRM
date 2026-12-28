@@ -1,0 +1,252 @@
+# Environnement de développement : les mêmes images que dans Kubernetes, sans Istio ni autoscaling.
+#   docker compose up -d --build                        application seule
+#   docker compose --profile monitoring up -d --build   avec Prometheus et Grafana
+name: autocrm
+
+x-dapr: &dapr
+  image: daprio/daprd:1.19.3
+  restart: unless-stopped
+  volumes: ["./dapr/components:/components:ro"]
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  restart: unless-stopped
+  command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=60"]
+
+services:
+  # ---------- customer ----------
+  customer-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: customer, POSTGRES_USER: customer, POSTGRES_PASSWORD: customer }
+    volumes: ["customer-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "customer"]
+      interval: 3s
+      retries: 20
+
+  customer-service:
+    image: autocrm/customer-service:1.0
+    build: { context: services/java, args: { SERVICE: customer-service } }
+    restart: unless-stopped
+    environment:
+      DB_HOST: customer-db
+      DB_NAME: customer
+      DB_USER: customer
+      DB_PASSWORD: customer
+    mem_limit: 384m
+    depends_on:
+      customer-db: { condition: service_healthy }
+
+  customer-dapr:                      # sidecar : partage le réseau du service, comme dans un pod
+    <<: *dapr
+    network_mode: "service:customer-service"
+    command: ["./daprd", "--app-id", "customer-service", "--app-port", "8080", "--resources-path", "/components", "--log-level", "warn"]
+    depends_on:
+      customer-service: { condition: service_started, restart: true }   # le sidecar redémarre avec son service
+      kafka: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  # ---------- sales ----------
+  sales-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: sales, POSTGRES_USER: sales, POSTGRES_PASSWORD: sales }
+    volumes: ["sales-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sales"]
+      interval: 3s
+      retries: 20
+
+  sales-service:
+    image: autocrm/sales-service:1.0
+    build: { context: services/java, args: { SERVICE: sales-service } }
+    restart: unless-stopped
+    environment:
+      DB_HOST: sales-db
+      DB_NAME: sales
+      DB_USER: sales
+      DB_PASSWORD: sales
+      CUSTOMER_SERVICE_URL: http://customer-service:8080
+    mem_limit: 384m
+    depends_on:
+      sales-db: { condition: service_healthy }
+
+  sales-dapr:                      # sidecar : partage le réseau du service, comme dans un pod
+    <<: *dapr
+    network_mode: "service:sales-service"
+    command: ["./daprd", "--app-id", "sales-service", "--app-port", "8080", "--resources-path", "/components", "--log-level", "warn"]
+    depends_on:
+      sales-service: { condition: service_started, restart: true }   # le sidecar redémarre avec son service
+      kafka: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  # ---------- appointment ----------
+  appointment-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: appointment, POSTGRES_USER: appointment, POSTGRES_PASSWORD: appointment }
+    volumes: ["appointment-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "appointment"]
+      interval: 3s
+      retries: 20
+
+  appointment-service:
+    image: autocrm/appointment-service:1.0
+    build: { context: services/java, args: { SERVICE: appointment-service } }
+    restart: unless-stopped
+    environment:
+      DB_HOST: appointment-db
+      DB_NAME: appointment
+      DB_USER: appointment
+      DB_PASSWORD: appointment
+      CUSTOMER_SERVICE_URL: http://customer-service:8080
+    mem_limit: 384m
+    depends_on:
+      appointment-db: { condition: service_healthy }
+
+  appointment-dapr:                      # sidecar : partage le réseau du service, comme dans un pod
+    <<: *dapr
+    network_mode: "service:appointment-service"
+    command: ["./daprd", "--app-id", "appointment-service", "--app-port", "8080", "--resources-path", "/components", "--log-level", "warn"]
+    depends_on:
+      appointment-service: { condition: service_started, restart: true }   # le sidecar redémarre avec son service
+      kafka: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  # ---------- notification ----------
+  notification-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: notification, POSTGRES_USER: notification, POSTGRES_PASSWORD: notification }
+    volumes: ["notification-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "notification"]
+      interval: 3s
+      retries: 20
+
+  notification-service:
+    image: autocrm/notification-service:1.0
+    build: { context: services/python, args: { SERVICE: notification-service } }
+    restart: unless-stopped
+    environment:
+      DB_HOST: notification-db
+      DB_NAME: notification
+      DB_USER: notification
+      DB_PASSWORD: notification
+    depends_on:
+      notification-db: { condition: service_healthy }
+
+  notification-dapr:                      # sidecar : partage le réseau du service, comme dans un pod
+    <<: *dapr
+    network_mode: "service:notification-service"
+    command: ["./daprd", "--app-id", "notification-service", "--app-port", "8080", "--resources-path", "/components", "--log-level", "warn"]
+    depends_on:
+      notification-service: { condition: service_started, restart: true }   # le sidecar redémarre avec son service
+      kafka: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  # ---------- analytics ----------
+  analytics-db:
+    <<: *postgres
+    environment: { POSTGRES_DB: analytics, POSTGRES_USER: analytics, POSTGRES_PASSWORD: analytics }
+    volumes: ["analytics-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "analytics"]
+      interval: 3s
+      retries: 20
+
+  analytics-service:
+    image: autocrm/analytics-service:1.0
+    build: { context: services/python, args: { SERVICE: analytics-service } }
+    restart: unless-stopped
+    environment:
+      DB_HOST: analytics-db
+      DB_NAME: analytics
+      DB_USER: analytics
+      DB_PASSWORD: analytics
+    depends_on:
+      analytics-db: { condition: service_healthy }
+
+  analytics-dapr:                      # sidecar : partage le réseau du service, comme dans un pod
+    <<: *dapr
+    network_mode: "service:analytics-service"
+    command: ["./daprd", "--app-id", "analytics-service", "--app-port", "8080", "--resources-path", "/components", "--log-level", "warn"]
+    depends_on:
+      analytics-service: { condition: service_started, restart: true }   # le sidecar redémarre avec son service
+      kafka: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  # ---------- interface web ----------
+  web:
+    image: autocrm/web:1.0
+    build: services/web
+    restart: unless-stopped
+    ports: ["127.0.0.1:8500:8080"]
+    depends_on: [customer-service, sales-service, appointment-service, notification-service, analytics-service]
+
+  # ---------- messagerie et cache ----------
+  kafka:
+    image: apache/kafka-native:4.3.2
+    user: root                   # le volume créé par Docker appartient à root
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-data:/var/lib/kafka/data"]
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment: { RABBITMQ_DEFAULT_USER: autocrm, RABBITMQ_DEFAULT_PASS: autocrm }
+    ports: ["127.0.0.1:15673:15672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
+
+  # ---------- supervision ----------
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    volumes: ["./monitoring/prometheus-compose.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:11.6.16
+    ports: ["127.0.0.1:3001:3000"]
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: "true", GF_PLUGINS_PREINSTALL_DISABLED: "true", GF_SECURITY_ADMIN_PASSWORD: autocrm }
+    volumes:
+      - ./k8s/monitoring/datasource.yaml:/etc/grafana/provisioning/datasources/autocrm.yaml:ro
+      - ./k8s/monitoring/dashboards.yaml:/etc/grafana/provisioning/dashboards/autocrm.yaml:ro
+      - ./k8s/monitoring/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  customer-data:
+  sales-data:
+  appointment-data:
+  notification-data:
+  analytics-data:
+  kafka-data:
+  rabbitmq-data:

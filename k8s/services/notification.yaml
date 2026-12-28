@@ -1,0 +1,120 @@
+# notification-service : l'application, son sidecar Dapr, son sidecar Istio et SA base de données.
+apiVersion: v1
+kind: Secret
+metadata: { name: notification-db }
+stringData:                       # valeurs de démonstration, à remplacer en production
+  DB_NAME: notification
+  DB_USER: notification
+  DB_PASSWORD: notification
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: notification-service }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notification-service, version: v1 }
+  template:
+    metadata:
+      labels: { app: notification-service, version: v1 }
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: notification-service
+        dapr.io/app-port: "8080"
+        dapr.io/log-level: warn
+        dapr.io/sidecar-cpu-request: 20m
+        dapr.io/sidecar-memory-request: 48Mi
+        dapr.io/sidecar-memory-limit: 192Mi
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: notification-service
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: notification-service
+          image: autocrm/notification-service:1.0
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: notification-db } }]
+          env:
+            - { name: DB_HOST, value: notification-db }
+          resources:
+            requests: { cpu: 30m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 160Mi }
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification-service }
+spec:
+  selector: { app: notification-service }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: notification-db }
+spec:
+  serviceName: notification-db
+  replicas: 1
+  selector:
+    matchLabels: { app: notification-db }
+  template:
+    metadata:
+      labels: { app: notification-db, sidecar.istio.io/inject: "false" }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          args: ["-c", "shared_buffers=16MB", "-c", "max_connections=60"]
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, valueFrom: { secretKeyRef: { name: notification-db, key: DB_NAME } } }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: notification-db, key: DB_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: notification-db, key: DB_PASSWORD } } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { memory: 192Mi }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-U", "notification"] }
+            periodSeconds: 5
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification-db }
+spec:
+  clusterIP: None
+  selector: { app: notification-db }
+  ports: [{ name: tcp-postgres, port: 5432 }]
+---
+# Une base par microservice, et le réseau l'impose : seul notification-service peut s'y connecter.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: notification-db }
+spec:
+  podSelector: { matchLabels: { app: notification-db } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 5432 }]

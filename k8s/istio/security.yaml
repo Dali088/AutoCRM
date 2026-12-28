@@ -1,0 +1,22 @@
+# Trafic entre services : mTLS obligatoire. Un appel en clair vers un service est refusé.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: { name: default }
+spec:
+  mtls: { mode: STRICT }
+---
+# customer-service contient les données personnelles : seuls ces appelants, identifiés par
+# leur certificat, peuvent le joindre.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: customer-service }
+spec:
+  selector: { matchLabels: { app: customer-service } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/autocrm/sa/sales-service
+              - cluster.local/ns/autocrm/sa/appointment-service
+              - cluster.local/ns/istio-gateway/sa/gateway

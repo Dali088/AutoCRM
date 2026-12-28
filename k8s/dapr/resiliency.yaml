@@ -1,0 +1,14 @@
+# 3 nouvelles tentatives espacées de 2 s, puis la file des échecs.
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: notification-retries
+spec:
+  policies:
+    retries:
+      threeTimes: { policy: constant, duration: 2s, maxRetries: 3 }
+  targets:
+    components:
+      tasks:
+        inbound: { retry: threeTimes }
+scopes: [notification-service]

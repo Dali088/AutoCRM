@@ -1,0 +1,15 @@
+# Tâches à exécuter une seule fois, avec reprises : l'envoi des notifications.
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: tasks
+spec:
+  type: pubsub.rabbitmq
+  version: v1
+  metadata:
+    - { name: connectionString, secretKeyRef: { name: rabbitmq, key: url } }
+    - { name: durable, value: "true" }
+    - { name: deletedWhenUnused, value: "false" }   # les messages attendent si le service est arrêté
+    - { name: deliveryMode, value: "2" }            # messages écrits sur disque
+    - { name: publisherConfirm, value: "true" }
+    - { name: prefetchCount, value: "10" }
