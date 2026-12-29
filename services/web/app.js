@@ -113,14 +113,17 @@ const pages = {
   },
 
   async appointments() {
-    const items = await api("/appointments");
-    return `<div class="bar"><h1>Rendez-vous</h1><button class="primary" data-new="appointment">Nouveau rendez-vous</button></div>
+    const items = await api(`/appointments?limit=200${fromDay && `&from=${fromDay}`}`);
+    return `<div class="bar"><h1>Rendez-vous</h1>
+        <label>À partir du <input id="from-day" type="date" value="${esc(fromDay)}"></label>
+        <button class="primary" data-new="appointment">Nouveau rendez-vous</button></div>
       <section class="card">${table(["Date", "Client", "Type", "Modèle", "Concession", "Statut", ""], items.map((a) => `<tr>
         <td>${date(a.startAt)}</td><td><button class="link" data-customer="${a.customerId}">${esc(a.customerName)}</button></td>
         <td>${TYPES[a.type]}</td><td>${esc(a.model)}</td><td>${SHOWROOMS[a.showroom]}</td>
         <td><span class="tag">${APPOINTMENT[a.status]}</span></td>
         <td>${a.status === "BOOKED" ? `<button data-appointment="${a.id}" data-status="DONE">Effectué</button>
-          <button data-appointment="${a.id}" data-status="CANCELLED">Annuler</button>` : ""}</td></tr>`), "Aucun rendez-vous à venir.")}</section>`;
+          <button data-appointment="${a.id}" data-status="CANCELLED">Annuler</button>` : ""}</td></tr>`), "Aucun rendez-vous à partir de cette date.")}
+        ${items.length === 200 ? `<p class="muted">200 rendez-vous affichés au maximum. Choisissez une date pour voir la suite.</p>` : ""}</section>`;
   },
 
   async notifications() {
@@ -158,7 +161,11 @@ const forms = {
       <label>Concession<select name="showroom">${options(SHOWROOMS)}</select></label>
       <label>Jour (fermé le dimanche)<input name="day" type="date" required></label>
       <label>Heure<select name="hour">${options(hours)}</select></label>`,
-      ({ day, hour, ...f }) => api("/appointments", "POST", { ...f, startAt: `${day}T${hour}:00:00` }));
+      async ({ day, hour, ...f }) => {
+        await api("/appointments", "POST", { ...f, startAt: `${day}T${hour}:00:00` });
+        fromDay = day; // la liste s'ouvre sur le jour réservé, le nouveau rendez-vous est donc visible
+        toast("Rendez-vous enregistré");
+      });
   },
 };
 
@@ -185,6 +192,12 @@ async function leadAction(id, action) {
 }
 
 let search = "";
+let fromDay = ""; // vide : à partir d'aujourd'hui
+view.addEventListener("change", (e) => {
+  if (e.target.id !== "from-day") return;
+  fromDay = e.target.value;
+  render();
+});
 let searchTimer;
 view.addEventListener("input", (e) => {
   if (e.target.id !== "search") return;
