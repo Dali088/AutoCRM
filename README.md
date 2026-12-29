@@ -80,6 +80,11 @@ le disque, et `.tools/bin/k3d cluster start autocrm` redémarre tout en une à d
 
 ## Démonstration
 
+**Présentation visuelle (en anglais).** La page *Architecture* du CRM (<http://localhost:8600/architecture.html>) montre
+le trajet des messages, étape par étape (boutons ou flèches du clavier) : parcours d'un client et panne d'un service.
+*Live* envoie de vraies requêtes et observe chaque service ; *Replay* rejoue les durées d'une vraie exécution et
+marche sans cluster, en ouvrant directement `services/web/architecture.html`.
+
 Raccourci : `alias k='kubectl -n autocrm'`
 
 **1. Le parcours d'un client.** Dans l'interface, créer un client puis réserver un essai. Sans autre action :

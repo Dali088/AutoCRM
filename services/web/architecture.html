@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCRM: how it works</title>
+<link rel="icon" href="data:,">
+<!-- Page autonome : le mode Replay marche aussi en ouvrant ce fichier directement, sans serveur. -->
+<style>
+:root { --ink:#1b2230; --muted:#56627a; --line:#cfd6e1; --bg:#f4f6f9; --call:#1f5fbf; --msg:#b45309; --bad:#b3261e; --ok:#1a7a43; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:18px/1.5 system-ui,sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:10px 26px; align-items:center; padding:10px 24px; background:#fff; border-bottom:1px solid var(--line); }
+header h1 { font-size:21px; margin:0; } header a { margin-left:auto; color:var(--call); }
+.seg { display:flex; } .seg button { border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:7px 0 0 7px; } .seg button:last-child { border-radius:0 7px 7px 0; }
+button { font:inherit; font-size:16px; color:inherit; padding:7px 15px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; }
+button[aria-pressed=true], button.primary { background:var(--call); border-color:var(--call); color:#fff; }
+button:disabled { opacity:.45; cursor:default; } button:focus-visible, a:focus-visible { outline:3px solid #8db7f5; outline-offset:2px; }
+main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,31%); min-height:0; }
+.map { padding:14px 10px 10px 20px; display:flex; flex-direction:column; justify-content:center; }
+.map svg { width:100%; max-height:calc(100vh - 120px); }
+aside { background:#fff; border-left:1px solid var(--line); padding:22px 26px; display:flex; flex-direction:column; }
+aside h2 { font-size:27px; line-height:1.2; margin:4px 0 12px; } aside p { margin:0 0 14px; } .muted { color:var(--muted); font-size:16px; }
+.tech { border-top:1px solid var(--line); padding-top:12px; font-size:16.5px; }
+#evidence { list-style:none; margin:0 0 14px; padding:0; font-size:16.5px; } #evidence li { display:flex; gap:9px; padding:5px 0; } #evidence b { margin-left:auto; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#evidence .done::before { content:"✓"; color:var(--ok); font-weight:700; } #evidence .wait::before { content:"…"; color:var(--muted); font-weight:700; } #evidence .late::before { content:"!"; color:var(--bad); font-weight:700; }
+pre { margin:0 0 8px; padding:11px 12px; background:#eef1f6; border-radius:7px; font:14px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+#live { margin-bottom:12px; } #live:empty { display:none; } #error { color:var(--bad); } #error:empty { display:none; }
+footer { margin-top:auto; padding-top:14px; display:flex; gap:10px; align-items:center; } footer button { font-size:18px; padding:10px 22px; } #dots { display:flex; gap:7px; margin:0 auto; }
+#dots i { width:9px; height:9px; border-radius:50%; background:var(--line); } #dots .on { background:var(--call); }
+svg text { font-family:system-ui,sans-serif; font-size:16px; fill:var(--ink); text-anchor:middle; } svg .t { font-weight:650; font-size:17px; } svg .s { font-size:13.5px; fill:var(--muted); }
+.node rect { fill:#fff; stroke:#8a96aa; stroke-width:1.4; transition:fill .25s,stroke .25s; } .node.on rect { fill:#dfeafb; stroke:var(--call); stroke-width:3; }
+.node.off rect { fill:#fbeae8; stroke:var(--bad); stroke-width:2.5; stroke-dasharray:7 5; } .node.off .s { fill:var(--bad); font-weight:650; }
+.base { fill:none; stroke:#d3dae4; stroke-width:1.6; } .path { fill:none; stroke-width:4; stroke-linejoin:round; } .call { stroke:var(--call); } .msg { stroke:var(--msg); stroke-dasharray:9 6; }
+.dot.call { fill:var(--call); stroke:#fff; } .dot.msg { fill:var(--msg); stroke:#fff; stroke-dasharray:none; } .dot { stroke-width:2.5; }
+#badge rect { fill:var(--msg); } #badge text { fill:#fff; font-size:14px; font-weight:650; } [hidden] { display:none !important; }
+@media (max-width:900px) { main { grid-template-columns:1fr; } aside { border-left:0; border-top:1px solid var(--line); } .map { padding:10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>How AutoCRM works</h1>
+  <div class="seg" id="scenarios"><button data-s="journey">Customer journey</button><button data-s="outage">Service outage</button></div>
+  <div class="seg" id="modes"><button data-m="replay">Replay</button><button data-m="live">Live</button></div>
+  <a href="/" id="app">Open the CRM</a>
+</header>
+<main>
+  <div class="map"><svg viewBox="-20 0 1040 640" role="img" aria-label="Architecture of AutoCRM">
+    <rect x="-12" y="78" width="1024" height="500" rx="10" fill="none" stroke="#b9c3d2" stroke-dasharray="4 5"/><text x="1000" y="100" class="s" style="text-anchor:end">Kubernetes cluster</text>
+    <g id="base"></g><g id="bus"></g><g id="paths"></g><g id="nodes"></g>
+    <g id="badge" hidden><rect x="604" y="527" width="132" height="27" rx="13.5"/><text x="670" y="546">Email waiting</text></g><g id="dots2"></g>
+    <path d="M20 608H62" class="path call"/><text x="72" y="613" class="s" style="text-anchor:start">Direct call: the sender waits for the answer</text>
+    <path d="M400 608H442" class="path msg"/><text x="452" y="613" class="s" style="text-anchor:start">Message: the sender does not wait</text>
+  </svg></div>
+  <aside>
+    <div class="muted" id="count"></div>
+    <div aria-live="polite"><h2 id="title"></h2><p id="text"></p></div>
+    <div id="live"></div>
+    <p id="error" role="alert"></p>
+    <ul id="evidence"></ul>
+    <p class="muted" id="source"></p>
+    <p class="tech" id="tech"></p>
+    <footer><button id="back">Back</button><div id="dots"></div><button id="next" class="primary">Next</button></footer>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const X = { sales: 102, customer: 301, appointment: 500, notification: 699, analytics: 898 };
+const BROKER = { redis: 130, kafka: 400, rabbit: 670 };
+
+// ---------- schéma ----------
+const node = (id, x, y, w, h, title, sub) => `<g class="node" id="n-${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>
+  <text class="t" x="${x + w / 2}" y="${y + (sub ? h / 2 - 4 : h / 2 + 6)}">${title}</text>${sub ? `<text class="s" x="${x + w / 2}" y="${y + h / 2 + 17}">${sub}</text>` : ""}</g>`;
+$("nodes").innerHTML = node("browser", 410, 14, 180, 46, "Web browser") + node("gateway", 300, 104, 400, 44, "Istio gateway")
+  + Object.entries({ sales: ["Sales", "Spring Boot"], customer: ["Customer", "Spring Boot"], appointment: ["Appointment", "Spring Boot"], notification: ["Notification", "Python"], analytics: ["Analytics", "Python"] })
+    .map(([k, [t, s]]) => node(k, X[k] - 82, 200, 164, 70, t, s) + `<g class="node" id="n-db-${k}"><rect x="${X[k] - 82}" y="276" width="164" height="30" rx="6"/><text class="s" x="${X[k]}" y="296">PostgreSQL</text></g>`).join("")
+  + `<text class="s" x="978" y="401" style="text-anchor:end">Dapr sidecars: one next to each service</text>`
+  + node("redis", 20, 446, 220, 74, "Redis", "Cache") + node("kafka", 290, 446, 220, 74, "Kafka", "Events: “this happened”") + node("rabbit", 560, 446, 220, 74, "RabbitMQ", "Tasks: “do this”")
+  + node("grafana", 830, 446, 150, 74, "Grafana", "Monitoring");
+$("bus").innerHTML = node("dapr", 20, 356, 960, 26, "");   // sous les trajets, qui passent dedans
+$("base").innerHTML = ["M500 60V104", ...Object.values(X).flatMap((x) => [`M500 148V174H${x}V200`, `M${x} 306V356`]), ...Object.values(BROKER).map((x) => `M${x} 382V446`), "M184 235H219", "M418 235H383"].map((d) => `<path class="base" d="${d}"/>`).join("");
+const viaGateway = (s) => ["call", `M500 60V174H${X[s]}V200`];
+const askCustomer = (s) => ["call", s === "sales" ? "M184 235H219" : "M418 235H383"];
+const send = (s, b) => ["msg", `M${X[s]} 306V369H${BROKER[b]}V446`];
+const receive = (b, s) => ["msg", `M${BROKER[b]} 446V369H${X[s]}V306`];
+
+// ---------- scénarios ----------
+// legs : trajets animés l'un après l'autre (ceux d'un même groupe partent ensemble). proof : preuves observées via l'API.
+const compose = location.port === "8500";
+const STOP = compose ? "docker compose stop notification-service" : "kubectl -n autocrm scale deploy notification-service --replicas=0";
+const START = compose ? "docker compose restart notification-service" : "kubectl -n autocrm scale deploy notification-service --replicas=1";
+const QUEUE = compose ? "docker compose exec rabbitmq rabbitmqctl -q list_queues name messages" : "kubectl -n autocrm exec rabbitmq-0 -- rabbitmqctl -q list_queues name messages";
+const SCENARIOS = {
+  journey: [
+    { title: "A customer books a test drive", on: ["browser", "gateway", "appointment"], legs: [[viaGateway("appointment")]], action: ["Book a test drive now", "book"], proof: [["booked", "Booking accepted"]],
+      text: "The request enters through one door, the Istio gateway. It sends the request to the service that handles appointments.", tech: "Istio is the service mesh: it routes, encrypts and controls the traffic between services." },
+    { title: "Is this customer known?", on: ["appointment", "customer", "redis"], legs: [[askCustomer("appointment")], [["call", `M301 306V369H130V446`]]],
+      text: "Appointment asks Customer and waits for the answer. Customer looks in the Redis cache first, then in its database.", tech: "This is a REST call between two services. It is used only when the answer is needed immediately." },
+    { title: "The booking is saved", on: ["appointment", "db-appointment"], legs: [], proof: [["booked", "Booking accepted"]],
+      text: "The booking and the messages to send are saved together in PostgreSQL. The customer gets the answer now, without waiting for the other services.", tech: "Saving both together is called the transactional outbox. If Kafka is down, the message waits here and is not lost." },
+    { title: "One event, three reactions", on: ["kafka", "sales", "customer", "analytics", "dapr"], legs: [[send("appointment", "kafka")], [receive("kafka", "sales"), receive("kafka", "customer"), receive("kafka", "analytics")]], proof: [["lead", "Sales created a lead"], ["history", "Customer updated the history"], ["score", "Analytics scored the lead"]],
+      text: "Appointment tells Kafka that a test drive was booked. Three services read the same event, each at its own speed.", tech: "This is Pub/Sub. Appointment does not know who is listening. Dapr connects each service to Kafka." },
+    { title: "The confirmation email", on: ["rabbit", "notification", "dapr"], legs: [[send("appointment", "rabbit")], [receive("rabbit", "notification")]], proof: [["mail", "Confirmation sent (simulated)"]],
+      text: "Sending an email is a task, so it goes to RabbitMQ. Notification takes it from the queue and sends it.", tech: "If sending fails, it is tried again three times, then placed in a failure queue." },
+    { title: "The seller sends a quote", on: ["browser", "gateway", "sales", "kafka", "rabbit", "analytics", "customer", "notification"], legs: [[viaGateway("sales")], [send("sales", "kafka"), send("sales", "rabbit")], [receive("kafka", "analytics"), receive("kafka", "customer"), receive("rabbit", "notification")]], action: ["Send a quote with 5% off", "quote"], proof: [["quoted", "Quote saved"], ["quoteMail", "Quote email sent (simulated)"]],
+      text: "The lead moves to Negotiation. Sales uses the same method: one event for Kafka and one email task for RabbitMQ.", tech: "Each service owns its own database. Sales never writes in the tables of another service." },
+    { title: "The car is sold", on: ["browser", "gateway", "sales", "kafka", "rabbit", "analytics", "customer", "notification"], legs: [[viaGateway("sales")], [send("sales", "kafka"), send("sales", "rabbit")], [receive("kafka", "analytics"), receive("kafka", "customer"), receive("rabbit", "notification")]], action: ["Close the sale", "win"], proof: [["won", "Sale recorded"], ["car", "Car added to the customer file"], ["wonMail", "Congratulations sent (simulated)"]],
+      text: "One click closes the sale. The customer file, the dashboard and the email are then updated without any other action.", tech: "The data needs a short moment to be the same everywhere. This is called eventual consistency." },
+  ],
+  outage: [
+    { title: "Everything is running", on: ["sales", "customer", "appointment", "notification", "analytics"], legs: [], proof: [["up", "Notification answers"]],
+      text: "All five services work. We will now stop one of them, as if it had crashed, and see if customers notice.", tech: "Each service runs in its own pod, so it can stop alone." },
+    { title: "Notification stops", on: [], off: true, legs: [], command: STOP, proof: [["down", "Notification no longer answers"]],
+      text: "No email can be sent any more. The four other services keep running.", tech: "In one single application, a crash like this could stop everything." },
+    { title: "A customer still books", on: ["browser", "gateway", "appointment", "customer"], off: true, legs: [[viaGateway("appointment")], [askCustomer("appointment")]], action: ["Book a test drive now", "book"], proof: [["booked", "Booking accepted"]],
+      text: "The booking works normally. Appointment does not call Notification, so it does not need it to be alive.", tech: "This is the main advantage of asynchronous communication." },
+    { title: "The email waits", on: ["rabbit"], off: true, badge: true, legs: [[send("appointment", "rabbit")]], show: QUEUE, proof: [["waiting", "Email not sent yet"]],
+      text: "RabbitMQ keeps the email task in its queue until someone can do the work.", tech: "The queue is saved on disk, so the message also survives a restart of RabbitMQ." },
+    { title: "The rest continues", on: ["kafka", "sales", "customer", "analytics"], off: true, badge: true, legs: [[send("appointment", "kafka")], [receive("kafka", "sales"), receive("kafka", "customer"), receive("kafka", "analytics")]], proof: [["lead", "Sales created a lead"], ["history", "Customer updated the history"], ["score", "Analytics scored the lead"]],
+      text: "The booking event still reaches the other services. The seller already sees the new lead.", tech: "Kafka and RabbitMQ are separate, so a problem with emails does not slow down the events." },
+    { title: "Notification comes back", on: ["notification"], badge: true, legs: [], command: START, proof: [["back", "Notification answers again"]],
+      text: "We start the service again. It connects to RabbitMQ and finds the work that was waiting.", tech: "After a real crash, Kubernetes restarts the service by itself." },
+    { title: "Nothing was lost", on: ["rabbit", "notification"], legs: [[receive("rabbit", "notification")]], proof: [["mail", "Waiting email sent (simulated)"]],
+      text: "The waiting email is sent. The customer never saw the problem, only a later email.", tech: "If a message arrives twice, its unique identifier makes sure it is processed only once." },
+  ],
+};
+// Durées en ms mesurées par le mode Live lors d'une vraie exécution sur Kubernetes.
+const RECORDED = {"journey": {"booked": {"ms": 279}, "lead": {"ms": 354}, "history": {"ms": 280}, "score": {"ms": 500}, "mail": {"ms": 84}, "quoted": {"ms": 125}, "quoteMail": {"ms": 248}, "won": {"ms": 30}, "car": {"ms": 449}, "wonMail": {"ms": 482}}, "outage": {"up": {"ms": 9}, "down": {"note": "stopped"}, "booked": {"ms": 33}, "lead": {"ms": 462}, "history": {"ms": 433}, "score": {"ms": 684}, "waiting": {"note": "confirmed"}, "back": {"note": "running"}, "mail": {"ms": 20}}, "date": "28 December 2026"};
+
+// ---------- mode Live : vraies requêtes, puis observation des autres services ----------
+let run = 0, scenario = "journey", mode = "replay", index = 0, facts = {}, ctx = {}, busy = false, online = false;
+async function api(path, method = "GET", body) {
+  const r = await fetch(`/api${path}`, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => null))?.detail ?? `Error ${r.status}`), { status: r.status });
+  return r.json();
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Interroge un service jusqu'à voir l'effet attendu, et note le délai depuis `since`. */
+async function watch(key, probe, since = performance.now(), limit = 60000) {
+  const id = run;
+  facts[key] = { wait: true };
+  for (;;) {
+    let seen = false;
+    try { seen = await probe(); } catch { /* service indisponible : on réessaie */ }
+    if (id !== run) return false;
+    if (seen) { facts[key] = { ms: Math.round(performance.now() - since) }; showProof(); return true; }
+    if (performance.now() - since > limit) { facts[key] = { late: true }; showProof(); return false; }
+    await sleep(200);
+  }
+}
+const mailed = (subject) => async () => (await api("/notifications?limit=200")).some((n) => n.customerId === ctx.customer && n.subject.startsWith(subject));
+const actions = {
+  async book() {
+    const tag = Date.now().toString(36);
+    const c = await api("/customers", "POST", { firstName: "Demo", lastName: `Live ${tag.slice(-4)}`, email: `demo.${tag}@exemple.test`, phone: "20 123 456", city: "Tunis" });
+    ctx.customer = c.id;
+    const day = new Date(Date.now() + (30 + Math.floor(Math.random() * 800)) * 864e5);
+    if (day.getDay() === 0) day.setDate(day.getDate() + 1);
+    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const start = performance.now();
+    await api("/appointments", "POST", { customerId: c.id, type: "TEST_DRIVE", modelCode: "CROSS", showroom: "TUNIS", startAt: `${iso}T10:00:00` });
+    const now = performance.now();
+    facts.booked = { ms: Math.round(now - start) };
+    watch("lead", async () => { const l = (await api("/leads?status=TEST_DRIVE&limit=200")).find((x) => x.customerId === c.id); ctx.lead = l?.id; return !!l; }, now);
+    watch("history", async () => (await api(`/customers/${c.id}/interactions`)).some((i) => i.type === "APPOINTMENT"), now);
+    watch("score", async () => (await api("/analytics/leads?limit=200")).items.some((l) => l.customerId === c.id), now);
+    if (scenario === "journey") watch("mail", mailed("Rendez-vous"), now);
+    
+  },
+  async quote() {
+    const start = performance.now();
+    await api(`/leads/${ctx.lead}/quotes`, "POST", { discount: 5 });
+    facts.quoted = { ms: Math.round(performance.now() - start) };
+    watch("quoteMail", mailed("Votre devis"));
+  },
+  async win() {
+    const start = performance.now();
+    await api(`/leads/${ctx.lead}/status`, "PATCH", { status: "WON" });
+    facts.won = { ms: Math.round(performance.now() - start) };
+    watch("car", async () => (await api(`/customers/${ctx.customer}/vehicles`)).length > 0);
+    watch("wonMail", mailed("Félicitations"));
+  },
+};
+const answers = async () => { try { await api("/notifications?limit=1"); return true; } catch { return false; } };
+function observe(step) { // étapes sans bouton : on attend que la commande soit lancée dans le terminal
+  const key = step.proof?.[0][0];
+  if (facts[key]) return;
+  if (key === "up") watch("up", answers, undefined, 15000);
+  if (key === "down") watch("down", async () => !(await answers()), undefined, 6e5).then((ok) => { if (ok) facts.down = { note: "stopped" }; showProof(); });
+  if (key === "waiting") watch("waiting", async () => !(await answers()), undefined, 15000).then((ok) => { if (ok) facts.waiting = { note: "confirmed" }; showProof(); });
+  if (key === "back") watch("back", answers, undefined, 6e5).then((ok) => { if (ok) { facts.back = { note: "running" }; showProof(); watch("mail", mailed("Rendez-vous")); } });
+}
+
+// ---------- affichage ----------
+const duration = (ms) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+const finished = (step) => (step.proof ?? []).every(([k]) => facts[k] && !facts[k].wait);
+function showProof() {
+  const step = SCENARIOS[scenario][index], live = mode === "live", data = live ? facts : RECORDED[scenario] ?? {};
+  $("evidence").innerHTML = (step.proof ?? []).filter(([k]) => data[k]).map(([k, label]) => {
+    const f = data[k];
+    return `<li class="${f.wait ? "wait" : f.late ? "late" : "done"}"><span>${label}</span><b>${f.wait ? "waiting" : f.late ? "not seen" : f.note ?? duration(f.ms)}</b></li>`;
+  }).join("");
+  $("source").textContent = !$("evidence").innerHTML ? "" : live ? "Measured now on the running system." : `Measured during a real run (${RECORDED.date}).`;
+  const last = index === SCENARIOS[scenario].length - 1;
+  $("next").disabled = last || busy || (live && (!online || !finished(step)));
+  const button = $("live").querySelector("[data-act]");
+  if (button) button.disabled = busy || !online || !!facts[step.proof[0][0]];
+}
+function command(text, intro) { return `<p class="muted" style="margin-bottom:6px">${intro}</p><pre>${text}</pre><button data-copy="${text}">Copy command</button>`; }
+
+let animation = 0;
+function animate(legs) {
+  const id = ++animation, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("paths").innerHTML = $("dots2").innerHTML = "";
+  const groups = legs.map((group) => group.map(([kind, d]) => {
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.setAttribute("class", `path ${kind}`); $("paths").append(p);
+    const c = document.createElementNS(NS, "circle"); c.setAttribute("r", 10); c.setAttribute("class", `dot ${kind}`); c.style.display = "none"; $("dots2").append(c);
+    return { p, c, length: p.getTotalLength() };
+  }));
+  if (still || !groups.length) return;
+  const LEG = 1300, PAUSE = 1200, total = groups.length * LEG + PAUSE, begin = performance.now();
+  (function frame(now) {
+    if (id !== animation) return;
+    const t = Math.max(0, now - begin) % total, active = Math.floor(t / LEG), k = (t % LEG) / LEG, eased = k * k * (3 - 2 * k);
+    groups.forEach((group, i) => group.forEach(({ p, c, length }) => {
+      c.style.display = i === active ? "" : "none";
+      if (i === active) { const at = p.getPointAtLength(length * eased); c.setAttribute("cx", at.x); c.setAttribute("cy", at.y); }
+    }));
+    requestAnimationFrame(frame);
+  })(begin);
+}
+function show() {
+  const steps = SCENARIOS[scenario], step = steps[index], live = mode === "live";
+  document.querySelectorAll("[data-s]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === scenario));
+  document.querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === mode));
+  $("count").textContent = `Step ${index + 1} of ${steps.length}`;
+  $("title").textContent = step.title; $("text").textContent = step.text; $("tech").textContent = step.tech;
+  $("error").textContent = live && !online ? "AutoCRM does not answer. Start it, open this page from the CRM, or use Replay." : "";
+  $("live").innerHTML = !live ? "" : step.action ? `<button class="primary" data-act="${step.action[1]}">${step.action[0]}</button>`
+    : step.command ? command(step.command, "Run this in a terminal. The page sees the change by itself.") : step.show ? command(step.show, "To see the queue, run this in a terminal:") : "";
+  document.querySelectorAll(".node").forEach((n) => n.classList.remove("on", "off"));
+  step.on.forEach((n) => $(`n-${n}`).classList.add("on"));
+  if (step.off) $("n-notification").classList.add("off");
+  $("n-notification").querySelector(".s").textContent = step.off ? "Stopped" : "Python";
+  $("badge").toggleAttribute("hidden", !step.badge);
+  $("dots").innerHTML = steps.map((_, i) => `<i class="${i <= index ? "on" : ""}"></i>`).join("");
+  $("back").disabled = index === 0;
+  if (live && online) observe(step);
+  showProof(); animate(step.legs);
+}
+async function start(s, m) {
+  const id = ++run;
+  scenario = s; mode = m; index = 0; facts = {}; ctx = {}; busy = false; online = false;
+  if (m === "live") { try { await api("/models"); online = true; } catch { /* message affiché par show() */ } if (id !== run) return; }
+  show();
+}
+function go(delta) {
+  if (delta > 0 && $("next").disabled) return;
+  index = Math.min(SCENARIOS[scenario].length - 1, Math.max(0, index + delta)); show();
+}
+$("next").onclick = () => go(1); $("back").onclick = () => go(-1);
+$("scenarios").onclick = (e) => e.target.dataset.s && start(e.target.dataset.s, mode);
+$("modes").onclick = (e) => e.target.dataset.m && start(scenario, e.target.dataset.m);
+$("live").onclick = async (e) => {
+  const { act, copy } = e.target.dataset;
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy); e.target.textContent = "Copied"; }
+    catch { $("error").textContent = "Copy is blocked here: select the command and copy it."; }
+    return;
+  }
+  if (!act || busy) return;
+  const id = run;
+  busy = true; $("error").textContent = ""; showProof();
+  try { await actions[act](); } catch (error) { if (id === run) $("error").textContent = `The request failed: ${error.message}`; }
+  if (id === run) { busy = false; showProof(); }
+};
+addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "PageDown") go(1); if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1); });
+if (location.protocol === "file:") $("app").hidden = true;
+start("journey", "replay");
+</script>
+</body>
+</html>
