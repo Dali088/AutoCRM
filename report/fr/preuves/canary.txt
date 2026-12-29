@@ -1,0 +1,5 @@
+deployment.apps/analytics-service-v2 created
+Waiting for deployment "analytics-service-v2" rollout to finish: 0 of 1 updated replicas are available...
+deployment "analytics-service-v2" successfully rolled out
+virtualservice.networking.istio.io/autocrm patched
+Trafic : v1 80 %, v2 20 %

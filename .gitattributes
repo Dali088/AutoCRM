@@ -1,0 +1,3 @@
+# Les scripts sont exécutés sous Linux : garder des fins de ligne LF
+*.sh text eol=lf
+scripts/crm.py text eol=lf

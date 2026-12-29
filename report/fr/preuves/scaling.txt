@@ -1,0 +1,89 @@
+--- apres 15 s
+appointment-service   Deployment/appointment-service   cpu: 68%/70%   1     3     1     3m32s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (3m7s ago)   3m33s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-wqzhh   appointment-service   68m          154Mi           
+--- apres 30 s
+appointment-service   Deployment/appointment-service   cpu: 987%/70%   1     3     1     3m48s
+appointment-service-57c797dc5c-grxgn   1/3   Running   0               10s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (3m24s ago)   3m50s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-wqzhh   appointment-service   987m         169Mi           
+--- apres 45 s
+appointment-service   Deployment/appointment-service   cpu: 850%/70%   1     3     2     4m4s
+appointment-service-57c797dc5c-75rdg   1/3   Running   0               10s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               26s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (3m40s ago)   4m6s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-wqzhh   appointment-service   850m         169Mi           
+--- apres 60 s
+appointment-service   Deployment/appointment-service   cpu: 703%/70%   1     3     3     4m21s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               27s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               43s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (3m57s ago)   4m23s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-grxgn   appointment-service   767m         116Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   703m         169Mi           
+--- apres 75 s
+appointment-service   Deployment/appointment-service   cpu: 353%/70%   1     3     3     4m37s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               43s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               59s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (4m13s ago)   4m39s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   589m         158Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   735m         179Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   308m         168Mi           
+--- apres 90 s
+appointment-service   Deployment/appointment-service   cpu: 478%/70%   1     3     3     4m54s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               60s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               76s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (4m30s ago)   4m56s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   378m         162Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   739m         180Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   319m         169Mi           
+--- apres 105 s
+appointment-service   Deployment/appointment-service   cpu: 425%/70%   1     3     3     5m10s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               75s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               91s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (4m45s ago)   5m11s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   619m         168Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   344m         179Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   313m         167Mi           
+--- apres 120 s
+appointment-service   Deployment/appointment-service   cpu: 394%/70%   1     3     3     5m26s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0              92s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0              108s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (5m2s ago)   5m28s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   619m         168Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   252m         179Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   313m         166Mi           
+--- apres 135 s
+appointment-service   Deployment/appointment-service   cpu: 319%/70%   1     3     3     5m42s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               108s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               2m4s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (5m18s ago)   5m44s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   779m         169Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   8m           179Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   172m         167Mi           
+--- apres 150 s
+appointment-service   Deployment/appointment-service   cpu: 88%/70%   1     3     3     5m58s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               2m4s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               2m20s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (5m34s ago)   6m
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   251m         167Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   7m           179Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   7m           167Mi           
+--- apres 165 s
+appointment-service   Deployment/appointment-service   cpu: 7%/70%   1     3     3     6m14s
+appointment-service-57c797dc5c-75rdg   3/3   Running   0               2m20s
+appointment-service-57c797dc5c-grxgn   3/3   Running   0               2m36s
+appointment-service-57c797dc5c-wqzhh   3/3   Running   4 (5m50s ago)   6m16s
+POD                                    NAME                  CPU(cores)   MEMORY(bytes)   
+appointment-service-57c797dc5c-75rdg   appointment-service   8m           167Mi           
+appointment-service-57c797dc5c-grxgn   appointment-service   7m           177Mi           
+appointment-service-57c797dc5c-wqzhh   appointment-service   7m           167Mi           

@@ -1,0 +1,17 @@
+Tests sur http://localhost:8600
+  OK     e-mail en double refusé (409)
+  OK     client invalide refusé (400)
+  OK     le cache Redis est invalidé après modification
+  OK     essai réservé
+  OK     créneau passé refusé (422)
+  OK     client inconnu refusé (422)
+  OK     pas de surréservation avec 10 demandes simultanées {201: 2, 409: 8}
+  OK     Kafka : l'essai a créé un lead dans sales-service
+  OK     vente sans devis refusée (409)
+  OK     devis calculé (89 500 - 10 %)
+  OK     Kafka : analytics-service classe le lead
+  OK     un lead gagné est définitif (409)
+  OK     Kafka : la voiture vendue est dans la fiche client
+  OK     RabbitMQ : confirmation, devis et félicitations envoyés
+  OK     RabbitMQ : après les reprises, l'envoi refusé va dans la file des échecs
+Tous les tests sont passés.

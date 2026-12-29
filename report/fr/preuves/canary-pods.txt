@@ -1,0 +1,3 @@
+NAME                                    READY   STATUS    RESTARTS        AGE
+analytics-service-6bffbf5bf8-rptsk      3/3     Running   3 (6m56s ago)   7m21s
+analytics-service-v2-7c6fdcb7cb-qj56v   3/3     Running   0               64s
