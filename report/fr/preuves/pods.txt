@@ -1,0 +1,17 @@
+NAME                                    READY   STATUS    RESTARTS       AGE     IP           NODE                   NOMINATED NODE   READINESS GATES
+analytics-db-0                          1/1     Running   0              2m14s   10.42.0.25   k3d-autocrm-server-0   <none>           <none>
+analytics-service-6bffbf5bf8-rptsk      3/3     Running   3 (110s ago)   2m15s   10.42.0.17   k3d-autocrm-server-0   <none>           <none>
+appointment-db-0                        1/1     Running   0              2m14s   10.42.0.30   k3d-autocrm-server-0   <none>           <none>
+appointment-service-57c797dc5c-wqzhh    3/3     Running   4 (109s ago)   2m15s   10.42.0.13   k3d-autocrm-server-0   <none>           <none>
+customer-db-0                           1/1     Running   0              2m14s   10.42.0.24   k3d-autocrm-server-0   <none>           <none>
+customer-service-788bcb984-2nx6c        3/3     Running   4 (110s ago)   2m15s   10.42.0.16   k3d-autocrm-server-0   <none>           <none>
+grafana-785cbcfbcd-6262h                1/1     Running   0              2m15s   10.42.0.11   k3d-autocrm-server-0   <none>           <none>
+kafka-0                                 1/1     Running   0              2m14s   10.42.0.31   k3d-autocrm-server-0   <none>           <none>
+notification-db-0                       1/1     Running   0              2m14s   10.42.0.28   k3d-autocrm-server-0   <none>           <none>
+notification-service-7dccc4b795-jnfxs   3/3     Running   3 (110s ago)   2m15s   10.42.0.15   k3d-autocrm-server-0   <none>           <none>
+prometheus-66ffc8dffc-nzk4q             1/1     Running   0              2m15s   10.42.0.12   k3d-autocrm-server-0   <none>           <none>
+rabbitmq-0                              1/1     Running   0              2m14s   10.42.0.32   k3d-autocrm-server-0   <none>           <none>
+redis-5f8ddb774c-86kvv                  1/1     Running   0              2m15s   10.42.0.14   k3d-autocrm-server-0   <none>           <none>
+sales-db-0                              1/1     Running   0              2m14s   10.42.0.33   k3d-autocrm-server-0   <none>           <none>
+sales-service-55dd4fbfdf-qjvx7          3/3     Running   4 (109s ago)   2m14s   10.42.0.22   k3d-autocrm-server-0   <none>           <none>
+web-65f545587f-n6tpp                    1/1     Running   0              2m14s   10.42.0.21   k3d-autocrm-server-0   <none>           <none>

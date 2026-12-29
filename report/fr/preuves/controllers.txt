@@ -1,0 +1,19 @@
+NAME                                   READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/analytics-service      1/1     1            1           2m14s
+deployment.apps/appointment-service    1/1     1            1           2m14s
+deployment.apps/customer-service       1/1     1            1           2m14s
+deployment.apps/grafana                1/1     1            1           2m14s
+deployment.apps/notification-service   1/1     1            1           2m14s
+deployment.apps/prometheus             1/1     1            1           2m14s
+deployment.apps/redis                  1/1     1            1           2m14s
+deployment.apps/sales-service          1/1     1            1           2m14s
+deployment.apps/web                    1/1     1            1           2m13s
+
+NAME                               READY   AGE
+statefulset.apps/analytics-db      1/1     2m13s
+statefulset.apps/appointment-db    1/1     2m13s
+statefulset.apps/customer-db       1/1     2m13s
+statefulset.apps/kafka             1/1     2m13s
+statefulset.apps/notification-db   1/1     2m13s
+statefulset.apps/rabbitmq          1/1     2m13s
+statefulset.apps/sales-db          1/1     2m13s

@@ -1,0 +1,9 @@
+32.0K	/var/lib/kafka/data/logs/customers-0
+36.0K	/var/lib/kafka/data/logs/customers-1
+40.0K	/var/lib/kafka/data/logs/customers-2
+40.0K	/var/lib/kafka/data/logs/leads-0
+48.0K	/var/lib/kafka/data/logs/leads-1
+44.0K	/var/lib/kafka/data/logs/leads-2
+4.7M	/var/lib/kafka/data/logs/appointments-0
+4.6M	/var/lib/kafka/data/logs/appointments-1
+4.7M	/var/lib/kafka/data/logs/appointments-2

@@ -1,0 +1,4 @@
+Lancement de l'Atlas E-One : demandes d'essai pendant 120 s sur http://localhost:8600…
+16542 demandes, soit 138 par seconde.
+Réservées : 16407   créneau complet : 135   erreurs : 0
+Temps de réponse : médiane 126 ms, 95 % sous 297 ms
